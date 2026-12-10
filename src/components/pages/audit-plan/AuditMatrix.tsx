@@ -92,8 +92,8 @@ export function AuditMatrix({
       <table className="w-full border-collapse">
         <thead>
           <tr className="bg-gray-50">
-            <th className="sticky left-0 z-10 bg-gray-50 px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider border-b border-r border-gray-200" style={{ minWidth: 48 }}></th>
-            <th className="sticky left-0 z-10 bg-gray-50 px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider border-b border-r border-gray-200" style={{ minWidth: 180 }}>
+            <th className="sticky left-0 z-30 bg-gray-50 px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider border-b border-r border-gray-200" style={{ minWidth: 48, width:48 }}></th>
+            <th className="sticky left-[48px] z-20 bg-gray-50 px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider border-b border-r border-gray-200" style={{ minWidth: 180, width:180 }}>
               Proses
             </th>
             {/* Kolom seksi — vertical text */}
@@ -212,7 +212,8 @@ function ProcessRow({
       <tr className={`${rowBg} group`}>
         <td
           rowSpan={2}
-          className="align-middle px-2 py-2 border-b border-r border-gray-200 cursor-grab active:cursor-grabbing"
+          className={`sticky left-0 z-20 align-middle px-2 py-2 border-b border-r border-gray-200 cursor-grab active:cursor-grabbing ${rowBg}`}
+          style={{minWidth: 48, width: 48}}
           draggable={!readOnly}
           onDragStart={onDragStart}
           onDragOver={onDragOver}
@@ -220,7 +221,8 @@ function ProcessRow({
         >
           <GripVertical className="text-gray-300 group-hover:text-gray-400" size={16} />
         </td>
-        <td rowSpan={2} className="align-top px-3 py-2 border-b border-r border-gray-200">
+        <td rowSpan={2} className={`sticky left-[48px] z-10 align-top px-3 py-2 border-b border-r border-gray-200" ${rowBg}`}
+          style={{ minWidth: 180, width: 180 }}>
           <div className="text-sm font-medium text-gray-900">{process.nama_proses}</div>
           {process.catatan_kaki && (
             <div className="text-xs text-gray-400 mt-0.5">{process.catatan_kaki}</div>
