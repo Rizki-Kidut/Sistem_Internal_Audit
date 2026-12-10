@@ -335,23 +335,6 @@ export async function cycleSeksiPeran(
     return;
   }
 
-  // Jika set 'utama', reset seksi utama lain di proses ini ke null
-  if (nextPeran === PERAN_PROSES.UTAMA) {
-    const { data: utamaLain } = await supabase
-      .from('audit_plan_seksi_link')
-      .select('id')
-      .eq('process_id', processId)
-      .eq('peran', PERAN_PROSES.UTAMA)
-      .neq('seksi_id', seksiId);
-    if (utamaLain && (utamaLain as { id: string }[]).length > 0) {
-      const ids = (utamaLain as { id: string }[]).map((r) => r.id);
-      await supabase
-        .from('audit_plan_seksi_link')
-        .update({ peran: null, terkait: false })
-        .in('id', ids);
-    }
-  }
-
   // Upsert link untuk seksi ini
   const { data: existing } = await supabase
     .from('audit_plan_seksi_link')
