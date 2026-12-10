@@ -42,7 +42,7 @@ function getFiscalMonthLabel(month: number, fiscalYear: number) {
       (item) => item.month === month
     )?.label ?? "";
 
-    return `${monthLabel} $ {String(year).slice(-2)}`;
+    return `${monthLabel} ${String(year).slice(-2)}`;
 }
 
 export function AuditMatrix({
@@ -155,6 +155,7 @@ export function AuditMatrix({
             return (
               <ProcessRow
                 key={proc.id}
+                fiscalYear={fiscalYear}
                 process={proc}
                 seksiList={seksiList}
                 seksiLinks={seksiLinks}
@@ -234,7 +235,7 @@ function ProcessRow({
         >
           <GripVertical className="text-gray-300 group-hover:text-gray-400" size={16} />
         </td>
-        <td rowSpan={2} className={`sticky left-[48px] z-10 align-top px-3 py-2 border-b border-r border-gray-200" ${rowBg}`}
+        <td rowSpan={2} className={`sticky left-[48px] z-10 align-top px-3 py-2 border-b border-r border-gray-200 ${rowBg}`}
           style={{ minWidth: 180, width: 180 }}>
           <div className="text-sm font-medium text-gray-900">{process.nama_proses}</div>
           {process.catatan_kaki && (
