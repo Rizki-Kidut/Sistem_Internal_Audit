@@ -6,11 +6,12 @@
 import { GripVertical, MoreVertical, X } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import type { AuditPlanProcess, AuditPlanSeksiLink, AuditPlanSchedule, Seksi } from '../../../lib/types';
-import { BULAN_LABEL, PERAN_PROSES, SIMBOL_PERAN, FLAG_AUDIT } from '../../../lib/enums';
+import { FISCAL_MONTHS, PERAN_PROSES, SIMBOL_PERAN, FLAG_AUDIT } from '../../../lib/enums';
 import type { PeranProses } from '../../../lib/enums';
 import { annualActualProvenance } from '../../../lib/annualAuditPrint';
 
 interface AuditMatrixProps {
+  fiscalYear: number;
   processes: AuditPlanProcess[];
   seksiList: Seksi[];
   seksiLinks: AuditPlanSeksiLink[];
@@ -36,6 +37,7 @@ function findSchedule(schedules: AuditPlanSchedule[], processId: string, bulan: 
 }
 
 export function AuditMatrix({
+  fiscalYear,
   processes,
   seksiList,
   seksiLinks,
@@ -50,6 +52,15 @@ export function AuditMatrix({
   onDeleteProcess,
 }: AuditMatrixProps) {
   let dragIndex: number | null = null;
+
+  function getFiscalMonthLabel(month: number, fiscalYear: number) {
+    const year = month >= 4 ? fiscalYear : fiscalYear + 1;
+    const monthLabel = FISCAL_MONTHS.find(
+      (item) => item.month === month
+    )?.label ?? "";
+
+    return `${monthLabel} $ {String(year).slice(-2)}`;
+  }
 
   function handleDragStart(idx: number) {
     dragIndex = idx;
@@ -125,13 +136,13 @@ export function AuditMatrix({
             <th className="px-1 py-1 text-center text-xs font-semibold text-gray-500 border-b border-l border-gray-200 bg-gray-100" style={{ minWidth: 40 }}>
               P/A
             </th>
-            {BULAN_LABEL.map((bl) => (
+            {FISCAL_MONTHS.map(({month}) => (
               <th
-                key={bl}
+                key={month}
                 className="px-1 py-1 text-center text-xs font-semibold text-gray-500 border-b border-r border-gray-200 bg-gray-100"
-                style={{ minWidth: 36 }}
+                style={{ minWidth: 52 }}
               >
-                {bl}
+                {getFiscalMonthLabel(month, fiscalYear)}
               </th>
             ))}
             <th className="px-2 py-2 border-b border-gray-200" style={{ minWidth: 48 }}></th>
@@ -243,8 +254,8 @@ function ProcessRow({
         <td className="px-1 py-1 text-center text-xs font-medium text-blue-600 border-b border-l border-gray-200 bg-blue-50/50">
           Plan
         </td>
-        {BULAN_LABEL.map((_, blIdx) => {
-          const bulan = blIdx + 1;
+        {FISCAL_MONTHS.map(({month, label}) => {
+          const bulan = month;
           const sched = findSchedule(schedules, process.id, bulan);
           const isPlan = sched?.plan ?? false;
           return (
@@ -260,7 +271,7 @@ function ProcessRow({
                     ? 'bg-blue-500 text-white'
                     : 'bg-gray-50 hover:bg-blue-100'
                 } ${readOnly ? 'cursor-default' : 'cursor-pointer'}`}
-                title={`Plan ${BULAN_LABEL[blIdx]}`}
+                title={`Plan ${getFiscalMonthLabel(month, fiscalYear)}`}
               >
                 {isPlan ? '■' : ''}
               </button>
@@ -284,8 +295,8 @@ function ProcessRow({
         <td className="px-1 py-1 text-center text-xs font-medium text-green-600 border-b border-l border-gray-200 bg-green-50/50">
           Akt
         </td>
-        {BULAN_LABEL.map((_, blIdx) => {
-          const bulan = blIdx + 1;
+        {FISCAL_MONTHS.map(({month, label}) => {
+          const bulan = month;
           const sched = findSchedule(schedules, process.id, bulan);
           const isAktual = sched?.aktual ?? false;
           return (
@@ -302,7 +313,7 @@ function ProcessRow({
                     : canOverrideActual ? 'bg-gray-50 hover:bg-green-100' : 'bg-gray-50'
                 } ${canOverrideActual ? 'cursor-pointer' : 'cursor-default'} relative`}
                 title={canOverrideActual
-                  ? `Override Aktual ${BULAN_LABEL[blIdx]} · ${annualActualProvenance(sched)}`
+                  ? `Override Aktual ${getFiscalMonthLabel(month, fiscalYear)} · ${annualActualProvenance(sched)}`
                   : 'Aktual diisi otomatis setelah pelaksanaan audit selesai dan seluruh Temuan formal telah final.'}
               >
                 {isAktual ? '■' : ''}
