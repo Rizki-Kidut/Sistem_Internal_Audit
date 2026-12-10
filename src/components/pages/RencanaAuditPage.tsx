@@ -342,7 +342,13 @@ export function RencanaAuditPage({ onNavigateToProgram }: RencanaAuditPageProps 
     if (!plan) return;
     try {
       await toggleSeksiFlag(processId, seksiId, flag);
-      await loadDetail(plan.id);
+
+      // Refresh hanya data hubungan seksi dan proses
+      const updatedLinks = await getSeksiLinksByPlan(plan.id);
+
+      // Perbarui matriks tanpa menampilkan loading seluruh halaman
+      setSeksiLinks(updatedLinks);
+      
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal mengubah tanda audit');
     }
@@ -352,7 +358,13 @@ export function RencanaAuditPage({ onNavigateToProgram }: RencanaAuditPageProps 
     if (!plan) return;
     try {
       await toggleSchedule(processId, bulan, field);
-      await loadDetail(plan.id);
+
+      // Refresh hanya data hubungan seksi dan proses
+      const updatedLinks = await getSeksiLinksByPlan(plan.id);
+
+      // Perbarui matriks tanpa menampilkan loading seluruh halaman
+      setSeksiLinks(updatedLinks);
+      
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal toggle jadwal');
     }
