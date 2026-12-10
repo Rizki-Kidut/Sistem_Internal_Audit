@@ -565,6 +565,7 @@ export function RencanaAuditPage({ onNavigateToProgram }: RencanaAuditPageProps 
                 </Card>
               ) : (
                 <AuditMatrix
+                  fiscalYear={plan.tahun}
                   processes={processes}
                   seksiList={seksiAktif.filter((s) => plan.seksi_terlibat.includes(s.id))}
                   seksiLinks={seksiLinks}
