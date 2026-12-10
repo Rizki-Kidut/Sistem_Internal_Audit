@@ -313,7 +313,7 @@ export function RencanaAuditPage({ onNavigateToProgram }: RencanaAuditPageProps 
       await cycleSeksiPeran(processId, seksiId, currentPeran);
 
       // Refresh hanya data hubungan seksi dan proses
-      const updatedLinks=await(getSeksiLinksByPlan(plan.id);
+      const updatedLinks = await getSeksiLinksByPlan(plan.id);
 
       // Perbarui matriks tanpa menampilkan loading seluruh halaman
       setSeksiLinks(updatedLinks);
