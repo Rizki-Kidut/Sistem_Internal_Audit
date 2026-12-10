@@ -311,7 +311,13 @@ export function RencanaAuditPage({ onNavigateToProgram }: RencanaAuditPageProps 
     if (!plan) return;
     try {
       await cycleSeksiPeran(processId, seksiId, currentPeran);
-      await loadDetail(plan.id);
+
+      // Refresh hanya data hubungan seksi dan proses
+      const updatedLinks=await(getSeksiLinksByPlan(plan.id);
+
+      // Perbarui matriks tanpa menampilkan loading seluruh halaman
+      setSeksiLinks(updatedLinks);
+      
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal mengubah peran seksi');
     }
