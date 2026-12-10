@@ -36,6 +36,15 @@ function findSchedule(schedules: AuditPlanSchedule[], processId: string, bulan: 
   return schedules.find((s) => s.process_id === processId && s.bulan === bulan);
 }
 
+function getFiscalMonthLabel(month: number, fiscalYear: number) {
+    const year = month >= 4 ? fiscalYear : fiscalYear + 1;
+    const monthLabel = FISCAL_MONTHS.find(
+      (item) => item.month === month
+    )?.label ?? "";
+
+    return `${monthLabel} $ {String(year).slice(-2)}`;
+}
+
 export function AuditMatrix({
   fiscalYear,
   processes,
@@ -52,15 +61,6 @@ export function AuditMatrix({
   onDeleteProcess,
 }: AuditMatrixProps) {
   let dragIndex: number | null = null;
-
-  function getFiscalMonthLabel(month: number, fiscalYear: number) {
-    const year = month >= 4 ? fiscalYear : fiscalYear + 1;
-    const monthLabel = FISCAL_MONTHS.find(
-      (item) => item.month === month
-    )?.label ?? "";
-
-    return `${monthLabel} $ {String(year).slice(-2)}`;
-  }
 
   function handleDragStart(idx: number) {
     dragIndex = idx;
@@ -181,6 +181,7 @@ export function AuditMatrix({
 }
 
 interface ProcessRowProps {
+  fiscalYear: number;
   process: AuditPlanProcess;
   seksiList: Seksi[];
   seksiLinks: AuditPlanSeksiLink[];
@@ -200,6 +201,7 @@ interface ProcessRowProps {
 }
 
 function ProcessRow({
+  fiscalYear,
   process,
   seksiList,
   seksiLinks,
@@ -254,7 +256,7 @@ function ProcessRow({
         <td className="px-1 py-1 text-center text-xs font-medium text-blue-600 border-b border-l border-gray-200 bg-blue-50/50">
           Plan
         </td>
-        {FISCAL_MONTHS.map(({month, label}) => {
+        {FISCAL_MONTHS.map(({month}) => {
           const bulan = month;
           const sched = findSchedule(schedules, process.id, bulan);
           const isPlan = sched?.plan ?? false;
@@ -295,7 +297,7 @@ function ProcessRow({
         <td className="px-1 py-1 text-center text-xs font-medium text-green-600 border-b border-l border-gray-200 bg-green-50/50">
           Akt
         </td>
-        {FISCAL_MONTHS.map(({month, label}) => {
+        {FISCAL_MONTHS.map(({month}) => {
           const bulan = month;
           const sched = findSchedule(schedules, process.id, bulan);
           const isAktual = sched?.aktual ?? false;
