@@ -19,7 +19,7 @@ function MatrixCell({ inactive, value }: { inactive: boolean; value?: string }) 
       ? <svg className="form001-inactive-slash" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <line x1="0" y1="100" x2="100" y2="0" />
         </svg>
-      : value}
+      : value ? <span className="form001-symbol">{value}</span> :null}
   </td>;
 }
 
