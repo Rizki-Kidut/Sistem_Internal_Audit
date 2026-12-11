@@ -120,7 +120,7 @@ export function AnnualAuditPlanPrintView({ plan, processes, masterProcesses, sec
           ])}
         </tbody>
       </table>
-      <footer className="form001-footer"><div>{FORM001_FOOTNOTES.map((note) => <div key={note}>{note}</div>)}</div><strong>Q-120-ISE-001-FORM-001</strong></footer>
+      <footer className="form001-footer"><div>{FORM001_FOOTNOTES.map((note) => <div key={note}>{note}</div>)}</div><strong>Q-120-ISE-001-FORM-001-REV.0</strong></footer>
     </section>;
   })}</div>;
 }
