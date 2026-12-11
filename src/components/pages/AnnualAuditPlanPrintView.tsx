@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { AuditPlan, AuditPlanProcess, AuditPlanSchedule, AuditPlanSeksiLink, Proses, Seksi } from '../../lib/types';
 import { formatTanggal, parseDate } from '../../lib/utils';
 import { annualAuditMonths, buildAnnualAuditPrintProcesses, FORM001_FISCAL_START_MONTH, FORM001_FOOTNOTES, FORM001_PROCESS_CAPACITY, formatAnnualAuditActualSectionMark, formatAnnualAuditSectionMark, paginateAnnualAuditForm } from '../../lib/annualAuditPrint';
+import { QRCodeSVG } from 'qrcode.react';
 import './annualAuditPlanPrint.css';
 
 interface Props {
@@ -41,9 +42,48 @@ export function AnnualAuditPlanPrintView({ plan, processes, masterProcesses, sec
         <div className="form001-control">
           <div className="form001-metadata"><span>Tgl buat</span><b>: {formatTanggal(parseDate(plan.tanggal_berlaku))}</b><span>Revisi</span><b>: {plan.no_revisi}</b></div>
           <div className="form001-approval">
-            <b>Penanggungjawab QMS</b><b>Direktur atau President Direktur</b>
-            <span className={pageIndex > 0 ? 'form001-signature-slashed' : undefined}>{pageIndex === 0 ? plan.penanggung_jawab_qms || '-' : ''}</span>
-            <span className={pageIndex > 0 ? 'form001-signature-slashed' : undefined}>{pageIndex === 0 ? plan.disetujui_oleh || '-' : ''}</span>
+            {/* Penanggung jawab QMS */}
+            <div className="form001-approval-cell">
+              <b>Penanggungjawab QMS</b>
+
+              <div className={`form001-approval-content ${
+                pageIndex > 0 ? 'form001-signature-slashed' : '' }`}>
+                {pageIndex === 0 &&  plan.penanggung_jawab_qms?.trim() && (
+                  <>
+                    <QRCodeSVG
+                      value={plan.penanggung_jawab_qms.trim()}
+                      level="M"
+                      className="form001-qr"
+                    />
+                    <span className="form001-approver-name">
+                      {plan.penanggung_jawab_qms}
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Direktur */}
+            <div className="form001-approval-cell">
+              <b>Direktur atau Presiden Direktur</b>
+
+              <div className={`form001-approval-content ${
+                pageIndex > 0 ? 'form001-signature-slashed' : '' }`}>
+                {pageIndex === 0 &&  plan.disetujui_oleh?.trim() && (
+                  <>
+                    <QRCodeSVG
+                      value={plan.disetujui_oleh.trim()}
+                      level="M"
+                      className="form001-qr"
+                    />
+                    <span className="form001-approver-name">
+                      {plan.disetujui_oleh}
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+
           </div>
         </div>
       </header>

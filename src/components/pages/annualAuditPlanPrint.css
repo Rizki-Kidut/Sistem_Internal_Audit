@@ -5,8 +5,28 @@
 .form001-header{display:grid;grid-template-columns:42mm 1fr 104mm;min-height:32mm;border:1px solid #111}.form001-logo,.form001-header h1,.form001-control{min-width:0}
 .form001-logo{border-right:1px solid #111}
 .form001-header h1{display:flex;align-items:center;justify-content:center;margin:0;padding:3mm;border-right:1px solid #111;font-size:16pt;text-align:center}.form001-control{display:grid;grid-template-rows:auto 1fr}
-.form001-metadata{display:grid;grid-template-columns:18mm 1fr;padding:1.5mm 2mm;border-bottom:1px solid #111;line-height:1.45}.form001-approval{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;text-align:center}
-.form001-approval>span{align-items:flex-end;justify-content:center;padding-bottom:3mm;position:relative}.form001-approval>*:nth-child(odd){border-right:1px solid #111}.form001-approval>b{border-bottom:1px solid #111;font-size:6.8pt}
+.form001-metadata{display:grid;grid-template-columns:18mm 1fr;padding:1.5mm 2mm;border-bottom:1px solid #111;line-height:1.45}
+/* Approval Container */
+.form001-approval{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;text-align:center;min-height: 38mm;}
+
+/* Masing masing kolom approver */
+.form001-approval-cell{display: grid; grid-template-rows: auto minmax(0, 1fr);min-width: 0;border-right:1px solid #111;}
+.form001-approval-cell:last-child{border-right: none;}
+
+/*Judul Approver */
+.form001-approval-cell >b{display: flex;align-items: center; justify-content: center;padding: 1mm;border-bottom:1px solid #111;font-size: 6.8pt;line-height: 1.2;}
+
+/*Area QR dan nama */
+.form001-approval-content{display: flex;flex-direction: column;align-items: center;justify-content: flex-end;gap: 1.5mm;padding: 1mm 1mm 3mm;min-height: 0;position: relative;}
+
+/* QR code */
+.form001-qr{display: block;width: 18mm;height: 18mm;flex-shrink: 0;}
+
+/*Nama Approver */
+.form001-approver-name{display: block;font-size: 8pt;font-weight: 600;line-height: 1.2;text-align: center;overflow-wrap: anywhere;}
+
+
+
 .form001-page-number{padding:0;text-align:right;font-size:6.8pt;font-weight:600;line-height:1.2;white-space:nowrap}
 .form001-signature-slashed{background:linear-gradient(to top right,transparent calc(50% - .5px),#111 calc(50% - .5px),#111 calc(50% + .5px),transparent calc(50% + .5px))}
 .form001-legends{display:grid;grid-template-columns:42mm 1fr 104mm;min-height:9mm;align-items:center}.form001-legends>div:first-child{grid-column:2;padding-left:2mm}.form001-legend-right{grid-column:3;display:flex;align-items:center;justify-content:flex-end;gap:8mm;padding-right:1mm;text-align:right}
