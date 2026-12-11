@@ -360,10 +360,10 @@ export function RencanaAuditPage({ onNavigateToProgram }: RencanaAuditPageProps 
       await toggleSchedule(processId, bulan, field);
 
       // Refresh hanya data hubungan seksi dan proses
-      const updatedLinks = await getSeksiLinksByPlan(plan.id);
+      const updatedSchedules = await getSchedulesByPlan(plan.id);
 
       // Perbarui matriks tanpa menampilkan loading seluruh halaman
-      setSeksiLinks(updatedLinks);
+      setSchedules(updatedSchedules);
       
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal toggle jadwal');
