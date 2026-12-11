@@ -277,8 +277,11 @@
 }
 
 .form001-footer{
-    margin-top:auto;
+    position: static;
+    margin-top:0;
     min-height:12mm;
+    width: 100%;
+    box-sizing: border-box;
     border:1px solid #111;
     border-top:0;
     display:grid;
@@ -286,7 +289,8 @@
     align-items:end;
     column-gap:6mm;
     padding:1.5mm 2mm;
-    font-size:7pt
+    font-size:7pt;
+    flex-shrink: 0;
 }
 
 .form001-footer strong{
