@@ -1,7 +1,7 @@
 import type { AuditPlanProcess, AuditPlanSchedule, AuditPlanSeksiLink, Proses, Seksi } from './types';
 import { PERAN_PROSES } from './enums';
 
-export const FORM001_PROCESS_CAPACITY = 13;
+export const FORM001_PROCESS_CAPACITY = 12;
 export const FORM001_FISCAL_START_MONTH = 4;
 export const FORM001_FOOTNOTES = [
   '*1: termasuk audit proses, audit shift, dan audit produk',
