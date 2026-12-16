@@ -111,7 +111,9 @@ export async function getManufacturingBankItems(): Promise<ChecklistManufakturBa
 export async function saveManufacturingBankItem(item: Partial<ChecklistManufakturBankItem>): Promise<ChecklistManufakturBankItem> {
   validateRequired({ bagian: item.bagian, nomor: item.nomor }, { bagian: 'Bagian', nomor: 'Nomor' });
   const payload = { bagian: item.bagian, nomor: item.nomor, klausul: item.klausul ?? null,
-    item_pemeriksaan: item.item_pemeriksaan ?? null, urutan_tampil: item.urutan_tampil ?? 0,
+    item_pemeriksaan: item.item_pemeriksaan ?? null, target_audience: item.target_audience ?? null,
+    source_file: item.source_file ?? null, source_worksheets: item.source_worksheets ?? [], source_reference: item.source_reference ?? {},
+    urutan_tampil: item.urutan_tampil ?? 0,
     status: item.status ?? CHECKLIST_BANK_STATUS.AKTIF };
   const query = item.id ? supabase.from('checklist_manufaktur_bank_items').update(payload).eq('id', item.id)
     : supabase.from('checklist_manufaktur_bank_items').insert(payload);
@@ -127,7 +129,7 @@ export async function deactivateManufacturingBankItem(id: string): Promise<void>
 
 export async function getManufacturingItems(checklistId: string): Promise<ChecklistManufakturItem[]> {
   const { data, error } = await supabase.from('checklist_manufaktur_items')
-    .select('*,bank_item:checklist_manufaktur_bank_items(*)').eq('checklist_id', checklistId)
+    .select('*').eq('checklist_id', checklistId)
     .order('urutan_tampil').order('created_at');
   if (error) throw new Error(`Gagal memuat item Checklist Manufaktur: ${error.message}`);
   return (data ?? []).map((row) => mapItem(row as Record<string, unknown>));
@@ -137,7 +139,12 @@ export async function initializeManufacturingItemsFromBank(checklistId: string):
   await assertManufacturingChecklistDraft(checklistId);
   const bank = (await getManufacturingBankItems()).filter((item) => item.status === CHECKLIST_BANK_STATUS.AKTIF);
   const existing = new Set((await getManufacturingItems(checklistId)).map((item) => item.bank_item_id).filter(Boolean));
-  const payload = bank.filter((item) => !existing.has(item.id)).map((item) => ({ checklist_id: checklistId, bank_item_id: item.id, urutan_tampil: item.urutan_tampil }));
+  const payload = bank.filter((item) => !existing.has(item.id)).map((item) => ({
+    checklist_id: checklistId, bank_item_id: item.id, urutan_tampil: item.urutan_tampil,
+    bagian_snapshot: item.bagian, target_audience_snapshot: item.target_audience ?? null,
+    nomor_snapshot: item.nomor, klausul_snapshot: item.klausul,
+    item_pemeriksaan_snapshot: item.item_pemeriksaan,
+  }));
   if (payload.length) {
     const { error } = await supabase.from('checklist_manufaktur_items').insert(payload);
     if (error) throw new Error(`Gagal menginisialisasi item Checklist Manufaktur: ${error.message}`);
@@ -160,16 +167,28 @@ export async function saveManufacturingItemPreparation(item: ManufacturingItemPr
     if (!old || old.checklist_id !== item.checklist_id) throw new Error('Item tidak terkait dengan checklist yang dipilih');
   }
   await assertManufacturingChecklistDraft(item.checklist_id);
+  let bankSnapshot: ChecklistManufakturBankItem | null = null;
+  if (item.bank_item_id) {
+    const { data: bankRow, error: bankError } = await supabase.from('checklist_manufaktur_bank_items').select('*').eq('id', item.bank_item_id).maybeSingle();
+    if (bankError) throw new Error(`Gagal membaca sumber Bank Manufaktur: ${bankError.message}`);
+    if (!bankRow) throw new Error('Item Bank Manufaktur tidak ditemukan');
+    bankSnapshot = mapBank(bankRow as Record<string, unknown>);
+  }
   const payload = {
     checklist_id: item.checklist_id,
     bank_item_id: item.bank_item_id ?? null,
+    bagian_snapshot: bankSnapshot?.bagian ?? null,
+    target_audience_snapshot: bankSnapshot?.target_audience ?? null,
+    nomor_snapshot: bankSnapshot?.nomor ?? null,
+    klausul_snapshot: bankSnapshot?.klausul ?? null,
+    item_pemeriksaan_snapshot: bankSnapshot?.item_pemeriksaan ?? null,
     no_proses_dicek: item.no_proses_dicek?.trim() || null,
     urutan_tampil: item.urutan_tampil ?? 0,
   };
   const query = item.id
     ? supabase.from('checklist_manufaktur_items').update(payload).eq('id', item.id)
     : supabase.from('checklist_manufaktur_items').insert({ ...payload, hasil_pengamatan: null, hasil: null });
-  const { data, error } = await query.select('*,bank_item:checklist_manufaktur_bank_items(*)').single();
+  const { data, error } = await query.select('*').single();
   if (error) throw new Error(`Gagal menyimpan persiapan item Manufaktur/Shift: ${error.message}`);
   return mapItem(data as Record<string, unknown>);
 }
@@ -199,7 +218,7 @@ export async function saveManufacturingItemExecution(item: ManufacturingItemExec
   const { data, error } = await supabase.from('checklist_manufaktur_items').update({
     hasil_pengamatan: item.hasil_pengamatan?.trim() || null,
     hasil: item.hasil,
-  }).eq('id', item.id).select('*,bank_item:checklist_manufaktur_bank_items(*)').single();
+  }).eq('id', item.id).select('*').single();
   if (error) throw new Error(`Gagal menyimpan pelaksanaan Manufaktur/Shift: ${error.message}`);
   return mapItem(data as Record<string, unknown>);
 }

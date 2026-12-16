@@ -10,7 +10,7 @@ import type {
   ChecklistBankItem,
 } from '../lib/types';
 import type { KelompokIPO, MetodeVerifikasi, HasilChecklist } from '../lib/enums';
-import { KODE_DOKUMEN_CHECKLIST, KELAMPOK_IPO, KELAMPOK_IPO_LIST, HASIL_CHECKLIST_LIST } from '../lib/enums';
+import { KODE_DOKUMEN_CHECKLIST, KELAMPOK_IPO, KELAMPOK_CHECKLIST_LIST, HASIL_CHECKLIST_LIST } from '../lib/enums';
 import { toDateInput, validateRequired } from '../lib/utils';
 
 // ============================================================
@@ -44,6 +44,7 @@ function mapChecklistItem(row: Record<string, unknown>): ChecklistItem {
     bank_item_id: (row.bank_item_id as string) ?? null,
     sub_proses: row.sub_proses as string,
     kelompok_ipo: row.kelompok_ipo as KelompokIPO,
+    urutan_tampil: (row.urutan_tampil as number) ?? 0,
     nomor: row.nomor as string,
     klausul: (row.klausul as string) ?? null,
     pertanyaan_utama: row.pertanyaan_utama as string,
@@ -126,6 +127,7 @@ export async function getItemsByChecklist(checklistId: string): Promise<Checklis
     .from('checklist_items')
     .select('*')
     .eq('checklist_id', checklistId)
+    .order('urutan_tampil', { ascending: true })
     .order('sub_proses', { ascending: true })
     .order('kelompok_ipo', { ascending: true })
     .order('nomor', { ascending: true });
@@ -139,6 +141,7 @@ export interface ChecklistItemPreparationPayload {
   bank_item_id?: string | null;
   sub_proses: string;
   kelompok_ipo: KelompokIPO;
+  urutan_tampil?: number;
   nomor: string;
   klausul?: string | null;
   pertanyaan_utama: string;
@@ -149,14 +152,16 @@ export interface ChecklistItemPreparationPayload {
 export async function saveChecklistItemPreparation(item: ChecklistItemPreparationPayload): Promise<ChecklistItem> {
   validateRequired(
     { checklist_id: item.checklist_id, sub_proses: item.sub_proses, kelompok_ipo: item.kelompok_ipo, nomor: item.nomor, pertanyaan_utama: item.pertanyaan_utama },
-    { checklist_id: 'Checklist', sub_proses: 'Sub-Proses', kelompok_ipo: 'Elemen Proses', nomor: 'Nomor', pertanyaan_utama: 'Pertanyaan Utama' },
+    { checklist_id: 'Checklist', kelompok_ipo: 'Kelompok Pertanyaan', nomor: 'Nomor', pertanyaan_utama: 'Pertanyaan Utama' },
   );
-  if (!KELAMPOK_IPO_LIST.includes(item.kelompok_ipo)) throw new Error('Elemen Proses tidak valid');
+  if (!KELAMPOK_CHECKLIST_LIST.includes(item.kelompok_ipo)) throw new Error('Kelompok Pertanyaan tidak valid');
+  if (item.kelompok_ipo !== KELAMPOK_IPO.GENERAL && !item.sub_proses.trim()) throw new Error('Sub-Proses wajib diisi');
   const payload = {
     checklist_id: item.checklist_id,
     bank_item_id: item.bank_item_id ?? null,
-    sub_proses: item.sub_proses.trim(),
+    sub_proses: item.sub_proses.trim() || (item.kelompok_ipo === KELAMPOK_IPO.GENERAL ? KELAMPOK_IPO.GENERAL : ''),
     kelompok_ipo: item.kelompok_ipo,
+    urutan_tampil: item.urutan_tampil ?? 0,
     nomor: item.nomor.trim(),
     klausul: item.klausul?.trim() || null,
     pertanyaan_utama: item.pertanyaan_utama.trim(),
@@ -204,6 +209,7 @@ export async function createChecklistFromRow(
   auditorList: Auditor[],
   bankItems: ChecklistBankItem[],
 ): Promise<Checklist> {
+  if (row.tipe_baris !== 'Reguler') throw new Error('Checklist Sistem hanya dapat dibuat untuk baris audit Reguler');
   if (!row.team_master_id) throw new Error('Pilih dan kunci Tim Audit pada Instruksi Internal Audit sebelum membuat checklist.');
   // 1. Auto-derive fields from the row
   const targetSeksiIds = row.seksi_marks
@@ -233,18 +239,8 @@ export async function createChecklistFromRow(
   });
 
   // 3. Auto-copy matching bank items
-  let prosesName: string | null = null;
-  if (row.proses_id) {
-    const { data: prosesRow } = await supabase
-      .from('proses')
-      .select('nama_proses')
-      .eq('id', row.proses_id)
-      .maybeSingle();
-    prosesName = (prosesRow as { nama_proses: string } | null)?.nama_proses ?? null;
-  }
-
-  const matchingBankItems = prosesName
-    ? bankItems.filter((b) => b.proses === prosesName && b.status === 'Aktif')
+  const matchingBankItems = row.proses_id
+    ? bankItems.filter((b) => b.proses_id === row.proses_id && b.status === 'Aktif')
     : [];
 
   // 4. Insert items grouped by Sub-Proses → IPO
@@ -254,6 +250,7 @@ export async function createChecklistFromRow(
       bank_item_id: b.id,
       sub_proses: b.sub_proses,
       kelompok_ipo: b.kelompok_ipo,
+      urutan_tampil: b.urutan_tampil,
       nomor: b.nomor,
       klausul: b.klausul,
       pertanyaan_utama: b.pertanyaan_utama,
@@ -280,7 +277,7 @@ export function groupItemsBySubProses(items: ChecklistItem[]): {
   groups: { kelompok: KelompokIPO; items: ChecklistItem[] }[];
 }[] {
   const subProsesMap = new Map<string, Map<string, ChecklistItem[]>>();
-  for (const item of items) {
+  for (const item of items.filter((candidate) => candidate.kelompok_ipo !== KELAMPOK_IPO.GENERAL)) {
     if (!subProsesMap.has(item.sub_proses)) {
       subProsesMap.set(item.sub_proses, new Map());
     }
@@ -292,6 +289,7 @@ export function groupItemsBySubProses(items: ChecklistItem[]): {
   }
 
   const ipoOrder: Record<string, number> = {
+    [KELAMPOK_IPO.GENERAL]: -1,
     [KELAMPOK_IPO.INPUT]: 0,
     [KELAMPOK_IPO.METHOD]: 1,
     [KELAMPOK_IPO.OUTPUT]: 2,
@@ -300,7 +298,6 @@ export function groupItemsBySubProses(items: ChecklistItem[]): {
   };
 
   return Array.from(subProsesMap.entries())
-    .sort(([a], [b]) => a.localeCompare(b))
     .map(([subProses, ipoMap]) => ({
       subProses,
       groups: Array.from(ipoMap.entries())
@@ -310,4 +307,9 @@ export function groupItemsBySubProses(items: ChecklistItem[]): {
           items: groupItems,
         })),
     }));
+}
+
+export function getGeneralChecklistItems(items: ChecklistItem[]): ChecklistItem[] {
+  return items.filter((item) => item.kelompok_ipo === KELAMPOK_IPO.GENERAL)
+    .sort((a, b) => a.urutan_tampil - b.urutan_tampil || a.nomor.localeCompare(b.nomor, undefined, { numeric: true }));
 }

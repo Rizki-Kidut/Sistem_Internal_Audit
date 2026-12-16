@@ -7,8 +7,8 @@ import {
   Plus, Pencil, Trash2, ChevronRight, ChevronDown,
   ListChecks, FileSpreadsheet, Eye, EyeOff,
 } from 'lucide-react';
-import type { ChecklistBankItem, SubPertanyaan } from '../../lib/types';
-import { KELAMPOK_IPO, KELAMPOK_IPO_LIST, CHECKLIST_BANK_STATUS } from '../../lib/enums';
+import type { ChecklistBankItem, SubPertanyaan, Proses } from '../../lib/types';
+import { KELAMPOK_IPO, KELAMPOK_CHECKLIST_LIST, CHECKLIST_BANK_STATUS } from '../../lib/enums';
 import type { KelompokIPO } from '../../lib/enums';
 import {
   getChecklistBankItems,
@@ -19,6 +19,7 @@ import {
   getUniqueSubProses,
   getPicSubProses,
 } from '../../services/checklistBankService';
+import { getAllProses } from '../../services/prosesService';
 import { Modal } from '../ui/Modal';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Field, Input, Select, Textarea, AutoFilledBadge } from '../ui/Field';
@@ -26,6 +27,7 @@ import { Button, Card, Badge, EmptyState, LoadingSpinner } from '../ui';
 
 export function BankChecklistPage() {
   const [items, setItems] = useState<ChecklistBankItem[]>([]);
+  const [prosesOptions, setProsesOptions] = useState<Proses[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showInactive, setShowInactive] = useState(false);
@@ -58,6 +60,7 @@ export function BankChecklistPage() {
     try {
       const list = await getChecklistBankItems();
       setItems(list);
+      setProsesOptions(await getAllProses());
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal memuat data');
     } finally {
@@ -72,6 +75,8 @@ export function BankChecklistPage() {
   function defaultForm(): ChecklistFormState {
     return {
       proses: '',
+      proses_id: '',
+      urutan_tampil: items.reduce((max, item) => Math.max(max, item.urutan_tampil), -1) + 1,
       sub_proses: '',
       pic_sub_proses: '',
       kelompok_ipo: KELAMPOK_IPO.INPUT,
@@ -85,7 +90,7 @@ export function BankChecklistPage() {
   function openCreate(proses?: string, subProses?: string) {
     setEditingItem(null);
     const f = defaultForm();
-    if (proses) f.proses = proses;
+    if (proses) { f.proses = proses; f.proses_id = prosesOptions.find(p => p.nama_proses === proses)?.id ?? ''; }
     if (subProses) f.sub_proses = subProses;
     // Auto-fill PIC dari sub-proses yang sudah ada (prinsip: generate sekali, koreksi seperlunya)
     if (proses && subProses) {
@@ -101,6 +106,8 @@ export function BankChecklistPage() {
     setEditingItem(item);
     setForm({
       proses: item.proses,
+      proses_id: item.proses_id ?? '',
+      urutan_tampil: item.urutan_tampil,
       sub_proses: item.sub_proses,
       pic_sub_proses: item.pic_sub_proses ?? '',
       kelompok_ipo: item.kelompok_ipo,
@@ -119,7 +126,9 @@ export function BankChecklistPage() {
     try {
       await saveChecklistBankItem({
         id: editingItem?.id,
-        proses: form.proses.trim(),
+        proses: prosesOptions.find(p => p.id === form.proses_id)?.nama_proses ?? form.proses.trim(),
+        proses_id: form.proses_id || null,
+        urutan_tampil: form.urutan_tampil,
         sub_proses: form.sub_proses.trim(),
         pic_sub_proses: form.pic_sub_proses.trim() || null,
         kelompok_ipo: form.kelompok_ipo,
@@ -182,7 +191,7 @@ export function BankChecklistPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Bank Checklist</h1>
           <p className="mt-1 text-sm text-gray-500">
-            Master data checklist 3-level: Proses → Sub-Proses → Input/Method/Output → Pertanyaan.
+            Master Checklist Sistem: Master Proses → Tahap/Sub-Proses → Kelompok Pertanyaan → Pertanyaan.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -212,6 +221,7 @@ export function BankChecklistPage() {
           {error}
         </div>
       )}
+      {items.some((item) => !item.proses_id) && <div className="mb-4 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{items.filter((item) => !item.proses_id).length} pertanyaan lama belum terhubung ke Master Proses. Buka item tersebut dan pilih proses yang benar untuk rekonsiliasi Admin.</div>}
 
       {prosesList.length === 0 ? (
         <Card className="p-12">
@@ -282,7 +292,7 @@ export function BankChecklistPage() {
                           {isSubOpen && (
                             <div className="bg-white">
                               {/* Level 3: Elemen Proses */}
-                              {KELAMPOK_IPO_LIST.map((kelompok) => {
+                              {KELAMPOK_CHECKLIST_LIST.map((kelompok) => {
                                 const kelompokItems = subItems.filter((i) => i.kelompok_ipo === kelompok);
                                 if (kelompokItems.length === 0) return null;
 
@@ -362,7 +372,7 @@ export function BankChecklistPage() {
 
                               {/* Tombol tambah per kelompok */}
                               <div className="px-6 py-2 flex gap-2">
-                                {KELAMPOK_IPO_LIST.map((k) => (
+                                {KELAMPOK_CHECKLIST_LIST.map((k) => (
                                   <button
                                     key={k}
                                     onClick={() => openCreate(proses, subProses)}
@@ -409,18 +419,12 @@ export function BankChecklistPage() {
 
           {/* Proses & Sub-Proses — auto-fill indikator jika diwarisi */}
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Proses" required>
-              <Input
-                value={form.proses}
-                onChange={(e) => setForm({ ...form, proses: e.target.value })}
-                placeholder="mis. Produksi, Inspeksi"
-                list="proses-suggestions"
-              />
-              <datalist id="proses-suggestions">
-                {getUniqueProses(items).map((p) => (
-                  <option key={p} value={p} />
-                ))}
-              </datalist>
+            <Field label="Master Proses" required>
+              <Select value={form.proses_id} onChange={(e) => { const p = prosesOptions.find(x => x.id === e.target.value); setForm({ ...form, proses_id: e.target.value, proses: p?.nama_proses ?? '' }); }}>
+                <option value="">— Pilih Master Proses —</option>
+                {prosesOptions.map((p) => <option key={p.id} value={p.id}>{p.kode_proses} — {p.nama_proses}</option>)}
+              </Select>
+              {editingItem && !editingItem.proses_id && <p className="mt-1 text-xs text-amber-700">Nama lama “{editingItem.proses}” belum terpetakan. Pilih proses yang tepat untuk rekonsiliasi.</p>}
             </Field>
             <Field label="Sub-Proses" required>
               <Input
@@ -436,6 +440,8 @@ export function BankChecklistPage() {
               </datalist>
             </Field>
           </div>
+
+          <Field label="Urutan Tampil" required><Input type="number" min="0" value={form.urutan_tampil} onChange={(e) => setForm({ ...form, urutan_tampil: Number(e.target.value) })} /></Field>
 
           {/* PIC Sub-Proses — auto-filled dari sub-proses yang sudah ada */}
           <Field label="PIC Sub-Proses">
@@ -457,7 +463,7 @@ export function BankChecklistPage() {
                 value={form.kelompok_ipo}
                 onChange={(e) => setForm({ ...form, kelompok_ipo: e.target.value as KelompokIPO })}
               >
-                {KELAMPOK_IPO_LIST.map((k) => (
+                {KELAMPOK_CHECKLIST_LIST.map((k) => (
                   <option key={k} value={k}>{k}</option>
                 ))}
               </Select>
@@ -542,6 +548,8 @@ export function BankChecklistPage() {
 
 interface ChecklistFormState {
   proses: string;
+  proses_id: string;
+  urutan_tampil: number;
   sub_proses: string;
   pic_sub_proses: string;
   kelompok_ipo: KelompokIPO;

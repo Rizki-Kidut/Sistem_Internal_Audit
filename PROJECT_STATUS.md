@@ -11,6 +11,180 @@ This documentation snapshot starts from current `main` commit
 `2141204d0e65d3c5be08b8b3dd5597d2f17dcdd9`, the squash merge of PR #22 (Batch 8b2a).
 The active controlled feature slice is Batch 8b2 — Internal Audit Report Finalization & Official Layout.
 
+## P1B — Bank Checklist Database Foundation — 15 Dec 2026
+
+**Status:** `PRODUCT VALIDATION PASS — RLS PASS` for P1B.1.2. P2 work was not started in this phase.
+
+- Validation used only the existing disposable local Supabase PostgreSQL container
+  `supabase_db_p1b1-supabase` (PostgreSQL 17.12). No Staging or Production systems were accessed or
+  modified. The exact P1B migration hash remains
+  `67406004ea841e9e2dc4862cd3f398b3558dee9201116462895bde06e61be225`.
+- P1B.1.1 classified the Manufacturing blocker failure as an assertion defect and verified the
+  snapshot-backed blocker label. P1B.1.2 qualified the Product sample aggregation as
+  `i.urutan_tampil`, since the assertion orders executable checklist items; it does not order
+  phases. The focused SQL assertions and complete behavioral SQL suite now pass.
+- Product validation passed raw text and parsed sample fidelity, NULL/FALSE phase compatibility,
+  template filtering, hierarchy separation, evidence gating, executable-item completion blockers,
+  clone idempotence, deliberate rollback, and concurrent clone serialization. Runtime role tests
+  passed for Admin, Team A auditor, Team B auditor, Lead Auditor, and anon. Manufacturing runtime
+  tests also confirmed an auditor could update execution fields but not snapshot fields.
+- SQL contract, Node contract, TypeScript typecheck, changed-file ESLint, production build, and
+  `git diff --check` passed. The build reports only the existing outdated Browserslist data and
+  large-chunk advisories. Browser smoke tests were not run.
+- P1B.1.2 details, role/identity contexts, exact SQL commands/results, hashes, and limitations are
+  in `docs/reports/BANK-CHECKLIST-P1B2-VALIDATION-REPORT.md`. P1B.1 and P1B.1.1 historical reports
+  remain available alongside it.
+
+## P2.1 — Excel Checklist Import Parser Architecture — 15 Dec 2026
+
+**Status:** `ARCHITECTURE APPROVED WITH OPEN DECISIONS`; parser implementation remains `NOT_STARTED`.
+
+- Reviewed the active root System bank page/service, Manufacturing shared-bank service/panel,
+  Product template/clone service/panel, P1B migrations, identity/RLS migrations, existing reports,
+  and the three checked-in `.xlsx` source fixtures. No nested snapshot or database was used.
+- Recommended one shared workbook intake/validation core with separate System, shared
+  Manufacturing/Shift, and Product adapters; parsing and persistence remain separate. The report
+  defines source-preserving intermediate types, parse/preview diagnostics, explicit process mapping,
+  non-destructive duplicate handling, Admin-only authorization, and a future all-or-nothing RPC.
+- Actual fixture review confirmed the System workbook document number QA-06 differs from sheet
+  QA-05; Manufacturing LA/ST/SMT/INJ question/context content matches across sheets and remains one
+  shared bank; Product EVA contains raw sample values `()` and `@`, which must be surfaced intact.
+- No parser package/dependency exists today. A dependency must pass current version/source/advisory
+  review before implementation. System source provenance is not represented in its current bank
+  schema, so a future additive import-batch/provenance migration is required before persistence.
+- Product Owner confirmation is required for Product PO/EVA/LA process mappings, Product template
+  naming/version semantics, duplicate conflicts against existing records, and whether rows containing
+  `()`/`@` may import after warning. See
+  `docs/reports/BANK-CHECKLIST-P2-1-PARSER-ARCHITECTURE.md`.
+- This checkpoint changed documentation only. No app feature, dependency, migration, schema, or
+  database data changed. Staging and Production were not accessed or modified. P2 parser work was
+  not started.
+
+## P2.2 — Excel Import Dependency & Schema Design — 15 Dec 2026
+
+**Status:** `P2.2 DESIGN READY WITH PRODUCT-OWNER DECISIONS PENDING`; parser and import implementation remain `NOT_STARTED`.
+
+- Compared SheetJS, ExcelJS, `read-excel-file`, and `@xlsx/xlsx-populate` for current source/distribution,
+  license, advisory status, browser/Worker support, raw-cell fidelity, merged cells, error behavior,
+  and ZIP/resource limits. Exact dependency selection is explicitly deferred: no reviewed candidate
+  met all untrusted-input, distribution, source-fidelity, and resource-protection requirements.
+  `read-excel-file` 9.3.28 is the first candidate for a compatibility/security PoC; it is not approved
+  for installation. See `docs/reports/BANK-CHECKLIST-P2-2-DEPENDENCY-SCHEMA-DESIGN.md`.
+- Designed an additive batch receipt plus normalized source-link table, preserving current
+  Manufacturing and Product provenance fields and addressing the missing System provenance.
+  Defined an authenticated Admin-only `SECURITY INVOKER` RPC contract, format-specific internal
+  handlers, server-side revalidation, canonical idempotency, insert-only duplicate policy, and one
+  PostgreSQL transaction for batch/hierarchy/provenance.
+- Recommended initial limits of 5 MiB compressed, 30 MiB expanded total, 10 MiB per ZIP entry,
+  2,000 entries, 20 worksheets, 20,000 nonempty rows, and 100,000 nonempty cells, with preflight
+  and in-decode enforcement. Must be validated against approved real workbooks and hostile fixtures.
+- Re-audited `metode_verifikasi_default`: root migration history later drops both NOT NULL and
+  DEFAULT, contrary to the incomplete P2.1 summary. The service converts omitted values to explicit
+  NULL; this bypasses defaults and is valid under the current intended schema, but fails on an older
+  constrained deployment. Proposed minimal service correction and regression cases are documented;
+  no service/schema change was made.
+- Product Owner decisions remain pending for System Master Process mapping; Product PO/EVA/LA
+  mappings; Product template naming/version policy; literal `()`/`@`; and duplicate conflict policy.
+- Documentation only: added the P2.2 design report and this status entry. No application code,
+  parser dependency, migration, schema, database data, or nested `project/` file was changed.
+  No Staging/Production access or tests/checks were performed in this phase. Existing uncommitted
+  workspace changes from prior work were preserved.
+
+## P2.2.1 — Excel Parser Compatibility PoC — 15 Dec 2026
+
+**Status:** `COMPATIBILITY PARTIAL — ADDITIONAL WORK REQUIRED`; no candidate approved for P2.3.
+
+- Isolated pinned tarballs and package installs under `/tmp/bank-checklist-p221-poc`. `read-excel-file`
+  9.3.28 registry artifact and SheetJS CE 0.20.3 official CDN artifact checksums, SRI, license, and
+  runtime dependency tree are recorded in `docs/reports/BANK-CHECKLIST-P2-2-1-PARSER-COMPATIBILITY-REPORT.md`.
+  SheetJS repeated CDN download had identical SHA-256. No permanent dependency was installed.
+- Compared both readers against direct Python standard-library OOXML inventories of all three real
+  fixtures. SheetJS matched 1,393 populated string values and all 1,205 merge ranges at exact cell
+  addresses, while normalizing numeric/boolean XML lexemes. `read-excel-file` preserved strings with
+  `trim:false` but its row API omits address/type/merge/formula metadata required for provenance.
+- Both candidates accepted multiple malformed/policy-forbidden inputs (including duplicate ZIP paths,
+  path traversal, excessive entry count, unsupported external/macro content, and malformed dimensions
+  or merges); SheetJS also accepted invalid non-XLSX bytes as workbook-like input. This requires a
+  strict ZIP/XML preflight before either parser.
+- A temporary Vite 5.4.2 production build emitted a dedicated parser Worker chunk (424.39 kB), but
+  no browser binary was available to verify Worker startup, File transfer, responsiveness, timeout
+  termination, or memory bounds. ZIP expansion streaming abort and row/cell caps remain unimplemented
+  and unverified. High-expansion archives were inspected by metadata only and not inflated.
+- Recommendation: no parser is approved yet. Continue with a disposable streaming preflight PoC and
+  real-browser Worker smoke test before selecting/installing any production dependency. No application
+  source, permanent dependency, migration, schema, database, audit snapshot, Staging/Production, or
+  nested `project/` file changed. Existing workspace edits were preserved.
+
+
+## P2.2.2 — Hardened OOXML / ZIP Preflight PoC — 15 Dec 2026
+
+**Status:** `PREFLIGHT PARTIAL — ADDITIONAL SECURITY WORK REQUIRED`; not approved for browser implementation.
+
+- Built an isolated Python standard-library ZIP/OOXML preflight and SheetJS boundary harness under
+  `/tmp/bank-checklist-p222-poc`; no application dependency was installed. The bounded DEFLATE
+  stream counted actual expanded bytes, enforced per-entry and aggregate caps, and verified CRCs.
+- Regression run: 36 hostile matrix cases rejected before SheetJS, five valid test controls passed,
+  and all three original workbooks were rejected because they contain external-link package parts.
+  Sanitized controls were derived only for exercising other checks; original bytes were not modified
+  or treated as passing fixtures.
+- Material remaining gaps: `ElementTree.fromstring()` constructs each complete XML tree before
+  worksheet cell caps are applied; the 10-second check is cooperative; no browser Worker runtime,
+  memory bound, or hard termination test was performed. The external-link rejection rule also
+  conflicts with the originals' package contents.
+- No parser implementation, permanent dependency, application source, migration, schema, database,
+  audit snapshot, hosted environment, or nested `project/` file was changed. Detailed evidence and
+  remaining risks are in `docs/reports/BANK-CHECKLIST-P2-2-2-OOXML-PREFLIGHT-REPORT.md`.
+
+## P2.2.3 — External Link Policy & Source Workbook Investigation — 15 Dec 2026
+
+**Status:** `SOURCE REMEDIATION REQUIRED`; strict external-link rejection remains in force and P2.3 is not authorized.
+
+- Read-only ZIP/XML analysis under `/tmp/bank-checklist-p223-poc` confirmed 8, 8, and 11 reachable
+  external workbook parts in the System, Product, and Manufacturing originals. Each part is referenced
+  by `workbook.xml` and a matching workbook relationship; all 27 link targets are External
+  `externalLinkPath` targets to UNC shares, local Windows paths, or rooted legacy paths. No targets
+  were accessed.
+- Checklist worksheet cells contain zero formula elements; visible questions, numbering, clauses,
+  process/phase labels, merge ranges, and styles are stored in worksheet data. However, workbook-level
+  defined names include external workbook formulas and cached external values are present. Each file's
+  Logo picture also carries a click action to `Picture1_Click` in an external `.xls` target. The source
+  workbooks contain no embedded VBA project. Removing only external-link parts would leave dangling
+  names and drawing actions and is not approved remediation.
+- P2.2.2's sanitized controls are not valid production fixtures: they retain some external-reference
+  defined names and drawing macro attributes. Their parser passes do not prove complete external-link
+  policy enforcement. Future preflight must inspect those structures as well as external parts and
+  relationships.
+- Recommended action: document owner supplies a clean, newly approved workbook for each format;
+  Product Owner approves revisions and expected picture/control/print behavior. Re-run raw-cell,
+  layout, and structural golden comparisons before any fixture is accepted. No sanitized workbook was
+  created or claimed as passing in this phase.
+- Documentation only: added `docs/reports/BANK-CHECKLIST-P2-2-3-EXTERNAL-LINK-POLICY-REPORT.md` and
+  this status entry. No source workbook, application file, package manifest, database, migration,
+  audit snapshot, nested `project/`, Staging, or Production was changed or accessed.
+
+## P2.3 — Practical Excel Import Reassessment & Implementation Plan — 16 Dec 2026
+
+**Status:** `NOT READY — SPECIFIC TECHNICAL BLOCKER`; planning complete, application implementation not authorized.
+
+- Re-reviewed active root Bank Checklist UI/services, P1B migration and reports, P0/P1B/P2.1/P2.2/
+  P2.2.1/P2.2.2/P2.2.3 evidence, and the three original fixture inventories. Confirmed System
+  process mapping, one shared Manufacturing bank and audit snapshots, and Product
+  Template→Phase→Category→Item with snapshots are compatible with the requested import.
+- Reassessed the external-link decision for the narrower cell-only task. The originals have external
+  workbook metadata, cached external values, and logo macro actions, but their required checklist
+  data is stored in worksheet cells and no worksheet formulas were found. Source cleanup is not
+  required by this plan; links/drawings are not import data and must not be followed or executed.
+- SheetJS CE 0.20.3 remains the preferred conditional reader based on the compatibility PoC's exact
+  1,393 string values/cell addresses and 1,205 merge ranges. The PoC did not invoke SheetJS on the
+  three originals under observed/disabled local and network access; this focused verification is the
+  specific technical blocker. A narrow Worker/resource check remains part of implementation.
+- Recommended the minimal format adapters, source-coordinate IR, validation, Admin process mapping,
+  preview/confirmation, additive batch/source links, and insert-only transaction RPC. Explicitly
+  excluded a custom ZIP/XML parser and general security framework. No application source,
+  dependency, migration, schema, database, workbook, or nested `project/` file was changed; no
+  Staging/Production was accessed. No application checks were run.
+- Detailed implementation-ready plan and evidence are in
+  `docs/reports/BANK-CHECKLIST-P2-3-PRACTICAL-IMPORT-PLAN.md`.
 
 ## Batch 7g — Finding/LTP Final Synchronization — 1 Sep 2026
 

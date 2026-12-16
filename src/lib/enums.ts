@@ -8,6 +8,7 @@ export const AUDIT_PLAN_STATUS = {
 export type AuditPlanStatus = (typeof AUDIT_PLAN_STATUS)[keyof typeof AUDIT_PLAN_STATUS];
 
 export const KELAMPOK_IPO = {
+  GENERAL: 'Pertanyaan Umum',
   INPUT: 'Input Proses',
   METHOD: 'Method Proses',
   OUTPUT: 'Output Proses',
@@ -15,6 +16,11 @@ export const KELAMPOK_IPO = {
   RISK_ANALYSIS: 'Analisa Risiko',
 } as const;
 export type KelompokIPO = (typeof KELAMPOK_IPO)[keyof typeof KELAMPOK_IPO];
+
+export const KELAMPOK_CHECKLIST_LIST: KelompokIPO[] = [
+  KELAMPOK_IPO.GENERAL, KELAMPOK_IPO.INPUT, KELAMPOK_IPO.METHOD,
+  KELAMPOK_IPO.OUTPUT, KELAMPOK_IPO.RESOURCE, KELAMPOK_IPO.RISK_ANALYSIS,
+];
 
 export const KELAMPOK_IPO_LIST: KelompokIPO[] = [
   KELAMPOK_IPO.INPUT,
