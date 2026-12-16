@@ -26,7 +26,7 @@ export async function resolveFindingSourceLabels(findings:SourceFindingRef[]):Pr
   const [systemResult,productResult,manufacturingResult]=await Promise.all([
     systemIds.length?supabase.from('checklist_items').select('id,nomor,pertanyaan_utama,klausul').in('id',systemIds):Promise.resolve({data:[],error:null}),
     productIds.length?supabase.from('checklist_produk_items').select('id,item_pemeriksaan,standar_kriteria,fase:checklist_produk_fase(nama_fase)').in('id',productIds):Promise.resolve({data:[],error:null}),
-    manufacturingIds.length?supabase.from('checklist_manufaktur_items').select('id,no_proses_dicek,bank_item:checklist_manufaktur_bank_items(nomor,item_pemeriksaan,klausul)').in('id',manufacturingIds):Promise.resolve({data:[],error:null}),
+    manufacturingIds.length?supabase.from('checklist_manufaktur_items').select('id,no_proses_dicek,nomor_snapshot,item_pemeriksaan_snapshot,klausul_snapshot').in('id',manufacturingIds):Promise.resolve({data:[],error:null}),
   ]);
   if(systemResult.error)throw new Error(`Gagal memuat label sumber Sistem: ${systemResult.error.message}`);
   if(productResult.error)throw new Error(`Gagal memuat label sumber Produk: ${productResult.error.message}`);
@@ -41,9 +41,8 @@ export async function resolveFindingSourceLabels(findings:SourceFindingRef[]):Pr
     labels.set(String(row.id),[text(fase?.nama_fase),text(row.item_pemeriksaan),text(row.standar_kriteria)].filter(Boolean).join(' · ')||'Item Checklist Produk');
   }
   for(const row of manufacturingResult.data??[]){
-    const bankRaw=row.bank_item;const bank=Array.isArray(bankRaw)?bankRaw[0]:bankRaw;
-    const number=text(row.no_proses_dicek)||text(bank?.nomor);
-    labels.set(String(row.id),[number&&`Proses/Item ${number}`,text(bank?.item_pemeriksaan),text(bank?.klausul)&&`Klausul ${text(bank?.klausul)}`].filter(Boolean).join(' · ')||'Item Checklist Manufaktur / Shift');
+    const number=text(row.no_proses_dicek)||text(row.nomor_snapshot);
+    labels.set(String(row.id),[number&&`Proses/Item ${number}`,text(row.item_pemeriksaan_snapshot),text(row.klausul_snapshot)&&`Klausul ${text(row.klausul_snapshot)}`].filter(Boolean).join(' · ')||'Item Checklist Manufaktur / Shift');
   }
   return labels;
 }
@@ -126,7 +125,7 @@ export async function getFindingContext(findingId:string):Promise<FindingContext
   const instruction=instructionResult.data,proses=processResult.data,sectionRows=sectionsResult.data;
   let sourceNote:null|string=null,sourceReference:null|string=null,sourceDetails:Record<string,string|number|null>={};
   if(finding.source_type===FINDING_SOURCE_TYPE.SISTEM){const {data,error}=await supabase.from('checklist_items').select('nomor,pertanyaan_utama,klausul,hasil,komentar_auditor').eq('id',finding.source_item_id).single();if(error||!data)throw new Error(`Gagal memuat sumber Checklist Sistem: ${error?.message??'item tidak ditemukan'}`);sourceNote=data.komentar_auditor;sourceReference=data.klausul;sourceDetails={nomor:data.nomor,pertanyaan_utama:data.pertanyaan_utama,klausul:data.klausul,hasil:data.hasil};}
-  else if(finding.source_type===FINDING_SOURCE_TYPE.MANUFAKTUR_SHIFT){const {data,error}=await supabase.from('checklist_manufaktur_items').select('no_proses_dicek,hasil_pengamatan,hasil,bank_item:checklist_manufaktur_bank_items(nomor,item_pemeriksaan,klausul)').eq('id',finding.source_item_id).single();if(error||!data)throw new Error(`Gagal memuat sumber Checklist Manufaktur/Shift: ${error?.message??'item tidak ditemukan'}`);const bank=Array.isArray(data.bank_item)?data.bank_item[0]:data.bank_item;sourceNote=data.hasil_pengamatan;sourceReference=bank?.klausul??null;sourceDetails={no_proses_dicek:data.no_proses_dicek,hasil:data.hasil,nomor:bank?.nomor??null,item_pemeriksaan:bank?.item_pemeriksaan??null,klausul:bank?.klausul??null};}
+  else if(finding.source_type===FINDING_SOURCE_TYPE.MANUFAKTUR_SHIFT){const {data,error}=await supabase.from('checklist_manufaktur_items').select('no_proses_dicek,hasil_pengamatan,hasil,nomor_snapshot,item_pemeriksaan_snapshot,klausul_snapshot').eq('id',finding.source_item_id).single();if(error||!data)throw new Error(`Gagal memuat sumber Checklist Manufaktur/Shift: ${error?.message??'item tidak ditemukan'}`);sourceNote=data.hasil_pengamatan;sourceReference=data.klausul_snapshot??null;sourceDetails={no_proses_dicek:data.no_proses_dicek,hasil:data.hasil,nomor:data.nomor_snapshot??null,item_pemeriksaan:data.item_pemeriksaan_snapshot??null,klausul:data.klausul_snapshot??null};}
   else {const {data,error}=await supabase.from('checklist_produk_items').select('item_pemeriksaan,standar_kriteria,hasil_pemeriksaan,judgment,finding_kategori,fase:checklist_produk_fase(nama_fase)').eq('id',finding.source_item_id).single();if(error||!data)throw new Error(`Gagal memuat sumber Checklist Produk: ${error?.message??'item tidak ditemukan'}`);const fase=Array.isArray(data.fase)?data.fase[0]:data.fase;sourceNote=data.hasil_pemeriksaan;sourceReference=data.standar_kriteria;sourceDetails={fase:fase?.nama_fase??null,item_pemeriksaan:data.item_pemeriksaan,standar_kriteria:data.standar_kriteria,judgment:data.judgment,finding_kategori:data.finding_kategori};}
   const team=row.team_master_id?await getAuditTeamMasterById(row.team_master_id):null;
   const scopedSections=sectionRows??[];

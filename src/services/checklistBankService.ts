@@ -7,15 +7,18 @@ import type { ChecklistBankItem, SubPertanyaan } from '../lib/types';
 import { validateRequired } from '../lib/utils';
 import { CHECKLIST_BANK_STATUS } from '../lib/enums';
 import type { KelompokIPO, MetodeVerifikasi, ChecklistBankStatus } from '../lib/enums';
+import { KELAMPOK_CHECKLIST_LIST } from '../lib/enums';
 
 // Row dari Supabase (snake_case) → ChecklistBankItem (camelCase interface)
 function mapRow(row: Record<string, unknown>): ChecklistBankItem {
   return {
     id: row.id as string,
+    proses_id: (row.proses_id as string) ?? null,
     proses: row.proses as string,
     sub_proses: row.sub_proses as string,
     pic_sub_proses: (row.pic_sub_proses as string) ?? null,
     kelompok_ipo: row.kelompok_ipo as KelompokIPO,
+    urutan_tampil: (row.urutan_tampil as number) ?? 0,
     nomor: row.nomor as string,
     klausul: (row.klausul as string) ?? null,
     pertanyaan_utama: row.pertanyaan_utama as string,
@@ -31,9 +34,7 @@ export async function getChecklistBankItems(): Promise<ChecklistBankItem[]> {
   const { data, error } = await supabase
     .from('checklist_bank_items')
     .select('*')
-    .order('proses', { ascending: true })
-    .order('sub_proses', { ascending: true })
-    .order('kelompok_ipo', { ascending: true })
+    .order('urutan_tampil', { ascending: true })
     .order('nomor', { ascending: true });
 
   if (error) throw new Error(`Gagal memuat checklist bank: ${error.message}`);
@@ -47,30 +48,34 @@ export async function saveChecklistBankItem(
   validateRequired(
     {
       proses: item.proses,
+      proses_id: item.proses_id,
       sub_proses: item.sub_proses,
       kelompok_ipo: item.kelompok_ipo,
       nomor: item.nomor,
       pertanyaan_utama: item.pertanyaan_utama,
     },
     {
-      proses: 'Proses',
+      proses: 'Nama Proses',
+      proses_id: 'Master Proses',
       sub_proses: 'Sub-Proses',
-      kelompok_ipo: 'Elemen Proses',
+      kelompok_ipo: 'Kelompok Pertanyaan',
       nomor: 'Nomor',
       pertanyaan_utama: 'Pertanyaan Utama',
     },
   );
 
   // Validasi nilai enum
-  if (item.kelompok_ipo && !KELAMPOK_IPO_LIST.includes(item.kelompok_ipo)) {
+  if (item.kelompok_ipo && !KELAMPOK_CHECKLIST_LIST.includes(item.kelompok_ipo)) {
     throw new Error('Elemen Proses tidak valid');
   }
 
   const payload = {
+    proses_id: item.proses_id ?? null,
     proses: item.proses,
     sub_proses: item.sub_proses,
     pic_sub_proses: item.pic_sub_proses ?? null,
     kelompok_ipo: item.kelompok_ipo,
+    urutan_tampil: item.urutan_tampil ?? 0,
     nomor: item.nomor,
     klausul: item.klausul ?? null,
     pertanyaan_utama: item.pertanyaan_utama,
@@ -123,7 +128,11 @@ export function getUniqueProses(items: ChecklistBankItem[]): string[] {
 
 // Ambil daftar sub-proses unik per proses (untuk accordion level 2)
 export function getUniqueSubProses(items: ChecklistBankItem[], proses: string): string[] {
-  return [...new Set(items.filter((i) => i.proses === proses).map((i) => i.sub_proses))].sort();
+  const firstOrder = new Map<string, number>();
+  items.filter((item) => item.proses === proses).forEach((item) => {
+    firstOrder.set(item.sub_proses, Math.min(firstOrder.get(item.sub_proses) ?? Number.MAX_SAFE_INTEGER, item.urutan_tampil));
+  });
+  return [...firstOrder.keys()].sort((a, b) => (firstOrder.get(a)! - firstOrder.get(b)!) || a.localeCompare(b));
 }
 
 // Ambil PIC baku per sub-proses (dari item pertama yang cocok)

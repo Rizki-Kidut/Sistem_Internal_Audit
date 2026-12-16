@@ -81,10 +81,12 @@ export interface SubPertanyaan {
 
 export interface ChecklistBankItem {
   id: string;
+  proses_id: string | null;
   proses: string;
   sub_proses: string;
   pic_sub_proses: string | null;
   kelompok_ipo: KelompokIPO;
+  urutan_tampil: number;
   nomor: string;
   klausul: string | null;
   pertanyaan_utama: string;
@@ -467,6 +469,7 @@ export interface ChecklistItem {
   bank_item_id: string | null;
   sub_proses: string;
   kelompok_ipo: KelompokIPO;
+  urutan_tampil: number;
   nomor: string;
   klausul: string | null;
   pertanyaan_utama: string;
@@ -499,19 +502,38 @@ export interface ChecklistProduk {
   part_name: string | null;
   part_no: string | null;
   control_plan_no: string | null;
+  bank_template_id: string | null;
+  bank_template_name_snapshot: string | null;
+  bank_template_version_snapshot: string | null;
   status: ProductChecklistStatus;
   kode_dokumen: string;
   created_at: string;
   updated_at: string;
 }
 
+export interface ChecklistProdukBankTemplate {
+  id: string; proses_id: string; nama: string; versi: string | null; status: 'Aktif' | 'Nonaktif';
+  source_file: string | null; source_sheet: string | null; source_reference: Record<string, unknown>;
+  created_at: string; updated_at: string;
+}
+
+export interface ChecklistProdukCategorySnapshot {
+  id: string; fase_id: string; bank_category_id: string | null; nama_kategori_snapshot: string;
+  guidance_snapshot: string | null; alat_pemeriksaan_snapshot: string | null;
+  standar_kriteria_snapshot: string | null; sample_requirement_text_snapshot: string | null;
+  sample_count_snapshot: number | null; sample_unit_snapshot: string | null; urutan_tampil: number;
+}
+
 export interface ChecklistProdukFase {
   id: string;
   checklist_produk_id: string;
+  bank_phase_id: string | null;
   nama_fase: string;
   nama_proses: string | null;
   inspection_result_chart: boolean;
   no_inspection_standard: string | null;
+  inspection_result_chart_snapshot: boolean | null;
+  no_inspection_standard_snapshot: string | null;
   dokumen_bukti: ProductChecklistEvidence[];
   urutan_tampil: number;
   created_at: string;
@@ -521,8 +543,14 @@ export interface ChecklistProdukFase {
 export interface ChecklistProdukItem {
   id: string;
   fase_id: string;
+  bank_item_id: string | null;
+  bank_category_id: string | null;
+  category_snapshot_id: string | null;
   kategori: string | null;
   jumlah_sampel_minimal: number | null;
+  sample_requirement_text: string | null;
+  sample_count: number | null;
+  sample_unit: string | null;
   item_pemeriksaan: string;
   alat_pemeriksaan: string | null;
   standar_kriteria: string | null;
@@ -627,6 +655,10 @@ export interface ChecklistManufakturBankItem {
   nomor: string;
   klausul: string | null;
   item_pemeriksaan: string | null;
+  target_audience: string | null;
+  source_file: string | null;
+  source_worksheets: string[];
+  source_reference: Record<string, unknown>;
   urutan_tampil: number;
   status: ChecklistBankStatus;
   created_at: string;
@@ -637,6 +669,11 @@ export interface ChecklistManufakturItem {
   id: string;
   checklist_id: string;
   bank_item_id: string | null;
+  bagian_snapshot: string | null;
+  target_audience_snapshot: string | null;
+  nomor_snapshot: string | null;
+  klausul_snapshot: string | null;
+  item_pemeriksaan_snapshot: string | null;
   no_proses_dicek: string | null;
   hasil_pengamatan: string | null;
   hasil: HasilChecklist | null;

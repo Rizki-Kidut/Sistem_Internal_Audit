@@ -1,10 +1,10 @@
 import { supabase } from '../lib/supabaseClient';
 import type {
-  AuditInstructionRow, ChecklistProduk, ChecklistProdukFase, ChecklistProdukItem,
+  AuditInstructionRow, ChecklistProduk, ChecklistProdukBankTemplate, ChecklistProdukCategorySnapshot, ChecklistProdukFase, ChecklistProdukItem,
   ProductChecklistEvidence,
 } from '../lib/types';
 import {
-  CHECKLIST_PRODUK_STATUS, CHECKLIST_PRODUK_STATUS_LIST, JUDGMENT_PRODUK_LIST,
+  CHECKLIST_PRODUK_STATUS, CHECKLIST_PRODUK_STATUS_LIST, CHECKLIST_BANK_STATUS, JUDGMENT_PRODUK_LIST,
   JUDGMENT_PRODUK, KODE_DOKUMEN_CHECKLIST_PRODUK,
 } from '../lib/enums';
 import type { JudgmentProduk, KategoriTemuan } from '../lib/enums';
@@ -58,9 +58,24 @@ async function getPhaseIdForItem(itemId: string): Promise<string> {
   return data.fase_id as string;
 }
 
-export async function createProductChecklistFromRow(row: AuditInstructionRow): Promise<ChecklistProduk> {
+export async function getProductBankTemplates(prosesId: string): Promise<ChecklistProdukBankTemplate[]> {
+  const { data, error } = await supabase.from('checklist_produk_bank_templates').select('*')
+    .eq('proses_id', prosesId).eq('status', CHECKLIST_BANK_STATUS.AKTIF).order('nama');
+  if (error) throw new Error(`Gagal memuat template Bank Produk: ${error.message}`);
+  return (data ?? []) as ChecklistProdukBankTemplate[];
+}
+
+export async function createProductChecklistFromRow(row: AuditInstructionRow, templateId?: string): Promise<ChecklistProduk> {
   if (!row.team_master_id) throw new Error('Pilih dan kunci Tim Audit pada Instruksi Internal Audit sebelum membuat checklist.');
   if (row.tipe_baris !== 'AuditProduk') throw new Error('Checklist Audit Produk hanya dapat dibuat untuk baris Audit Produk');
+  if (templateId && !row.proses_id) throw new Error('Pilih Master Proses pada baris Instruksi Audit sebelum menggunakan Template Produk');
+  if (templateId) {
+    const { data: id, error } = await supabase.rpc('create_product_checklist_from_template', { p_row_id: row.id, p_template_id: templateId });
+    if (error) throw new Error(`Gagal membuat Checklist Audit Produk dari template: ${error.message}`);
+    const cloned = await getProductChecklistById(id as string);
+    if (!cloned) throw new Error('Checklist Produk hasil template tidak ditemukan');
+    return cloned;
+  }
   return saveProductChecklist({
     row_id: row.id, kode_audit: row.kode_audit,
     nama_inspector: row.nama_auditor_produk, kualifikasi_inspector: row.kualifikasi,
@@ -121,6 +136,12 @@ export async function getProductPhases(checklistId: string): Promise<ChecklistPr
   return (data ?? []).map((row) => mapPhase(row as Record<string, unknown>));
 }
 
+export async function getProductCategorySnapshots(phaseId: string): Promise<ChecklistProdukCategorySnapshot[]> {
+  const { data, error } = await supabase.from('checklist_produk_categories').select('*').eq('fase_id', phaseId).order('urutan_tampil');
+  if (error) throw new Error(`Gagal memuat panduan kategori Produk: ${error.message}`);
+  return (data ?? []) as ChecklistProdukCategorySnapshot[];
+}
+
 export async function saveProductPhase(phase: Partial<ChecklistProdukFase>): Promise<ChecklistProdukFase> {
   validateRequired(
     { checklist_produk_id: phase.checklist_produk_id, nama_fase: phase.nama_fase },
@@ -171,6 +192,9 @@ export interface ProductItemPreparationPayload {
   fase_id: string;
   kategori?: string | null;
   jumlah_sampel_minimal?: number | null;
+  sample_requirement_text?: string | null;
+  sample_count?: number | null;
+  sample_unit?: string | null;
   item_pemeriksaan: string;
   alat_pemeriksaan?: string | null;
   standar_kriteria?: string | null;
@@ -193,6 +217,9 @@ export async function saveProductItemPreparation(item: ProductItemPreparationPay
     fase_id: item.fase_id,
     kategori: item.kategori?.trim() || null,
     jumlah_sampel_minimal: item.jumlah_sampel_minimal ?? null,
+    sample_requirement_text: item.sample_requirement_text ?? null,
+    sample_count: item.sample_count ?? null,
+    sample_unit: item.sample_unit ?? null,
     item_pemeriksaan: item.item_pemeriksaan.trim(),
     alat_pemeriksaan: item.alat_pemeriksaan?.trim() || null,
     standar_kriteria: item.standar_kriteria?.trim() || null,

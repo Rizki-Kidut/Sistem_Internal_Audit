@@ -12,12 +12,12 @@ import type {
 } from '../../../lib/types';
 import type { KelompokIPO } from '../../../lib/enums';
 import {
-  KELAMPOK_IPO, KELAMPOK_IPO_LIST,
+  KELAMPOK_IPO, KELAMPOK_IPO_LIST, KELAMPOK_CHECKLIST_LIST,
   TIPE_BARIS, TIPE_BARIS_LABEL,
 } from '../../../lib/enums';
 import {
   getChecklistsByRow, getItemsByChecklist, saveChecklist, deleteChecklist,
-  saveChecklistItemPreparation, deleteItem, createChecklistFromRow, groupItemsBySubProses,
+  saveChecklistItemPreparation, deleteItem, createChecklistFromRow, groupItemsBySubProses, getGeneralChecklistItems,
 } from '../../../services/checklistService';
 import { getChecklistBankItems } from '../../../services/checklistBankService';
 import { formatTanggal } from '../../../lib/utils';
@@ -45,6 +45,7 @@ function emptyItem(checklistId: string): ChecklistItem {
     bank_item_id: null,
     sub_proses: '',
     kelompok_ipo: KELAMPOK_IPO.INPUT,
+    urutan_tampil: 0,
     nomor: '',
     klausul: null,
     pertanyaan_utama: '',
@@ -321,7 +322,7 @@ function SystemChecklistPanel({
               itemsLoading={itemsLoading}
               readOnly={readOnly}
               onSaveHeader={handleSaveChecklistHeader}
-              onAddItem={(subProses, elemen) => { const draft = emptyItem(activeChecklist.id); if (subProses) draft.sub_proses = subProses; if (elemen) draft.kelompok_ipo = elemen; setItemSaveError(null); setItemForm(draft); setEditOpen(true); }}
+              onAddItem={(subProses, elemen) => { const draft = emptyItem(activeChecklist.id); draft.urutan_tampil = items.reduce((max, item) => Math.max(max, item.urutan_tampil), -1) + 1; if (subProses) draft.sub_proses = subProses; if (elemen) draft.kelompok_ipo = elemen; setItemSaveError(null); setItemForm(draft); setEditOpen(true); }}
               onEditItem={(item) => { setItemSaveError(null); setItemForm(item); setEditOpen(true); }}
               onDeleteItem={handleDeleteItem}
               expandedSubProses={expandedSubProses}
@@ -391,6 +392,7 @@ function ChecklistEditor({ checklist, items, itemsLoading, readOnly, onSaveHeade
   useEffect(() => { setHeaderDraft(checklist); }, [checklist]);
   useEffect(() => { setExpandedElements(new Set(groupItemsBySubProses(items).flatMap(group => group.groups.map(element => `${group.subProses}::${element.kelompok}`)))); }, [items]);
   const grouped = groupItemsBySubProses(items);
+  const generalItems = getGeneralChecklistItems(items);
   const toggleElement = (key: string) => setExpandedElements(previous => { const next = new Set(previous); if (next.has(key)) next.delete(key); else next.add(key); return next; });
 
   return <Card className="overflow-hidden">
@@ -402,6 +404,7 @@ function ChecklistEditor({ checklist, items, itemsLoading, readOnly, onSaveHeade
     </div>
     <div className="p-4"><div className="flex items-center justify-between mb-3"><div><h4 className="text-sm font-semibold">Pertanyaan Checklist ({items.length})</h4><p className="text-xs text-gray-500">Persiapan: tentukan apa yang akan diperiksa. Hasil audit diisi di Pelaksanaan.</p></div>{!readOnly && <Button size="sm" onClick={() => onAddItem()}><Plus size={14}/> Tambah Pertanyaan</Button>}</div>
       {itemsLoading && <LoadingSpinner message="Memuat pertanyaan..."/>}{!itemsLoading && items.length===0 && <p className="text-sm text-gray-400 py-6 text-center">Belum ada pertanyaan.</p>}
+      {!itemsLoading && generalItems.length > 0 && <div className="mb-4 rounded-lg border border-blue-200 overflow-hidden"><div className="bg-blue-50 px-4 py-3 font-semibold">Pertanyaan Umum · ditampilkan sebelum Tahap Proses</div><div className="divide-y">{generalItems.map(item => <div key={item.id} className="px-4 py-3 text-sm"><span className="font-mono mr-3">{item.nomor}</span><span className="mr-3 text-gray-500">{item.klausul ?? 'Tanpa klausul'}</span>{item.pertanyaan_utama}{!readOnly && <button className="ml-3 text-blue-600" onClick={() => onEditItem(item)}>Edit</button>}</div>)}</div></div>}
       {!itemsLoading && grouped.map(({subProses,groups}) => <div key={subProses} className="mb-4 border rounded-lg overflow-hidden"><button onClick={() => onToggleSubProses(subProses)} className="w-full flex items-center gap-2 px-4 py-3 bg-gray-50 text-left">{expandedSubProses.has(subProses)?<ChevronDown size={16}/>:<ChevronRight size={16}/>}<span className="font-medium flex-1">{subProses}</span><Badge variant="gray">{groups.reduce((n,g)=>n+g.items.length,0)} Pertanyaan</Badge></button>{expandedSubProses.has(subProses)&&<div className="p-3 space-y-2">{KELAMPOK_IPO_LIST.map(elemen => {const group=groups.find(g=>g.kelompok===elemen);const elementItems=group?.items??[];const key=`${subProses}::${elemen}`;return <div key={elemen} className="border rounded"><button onClick={()=>toggleElement(key)} className="w-full flex items-center gap-2 px-3 py-2 bg-blue-50/50 text-left">{expandedElements.has(key)?<ChevronDown size={15}/>:<ChevronRight size={15}/>}<span className="text-sm font-semibold flex-1">{elemen}</span><Badge variant="gray">{elementItems.length}</Badge></button>{expandedElements.has(key)&&<div className="overflow-x-auto"><table className="w-full min-w-[700px] text-sm"><thead><tr className="border-b bg-gray-50 text-left"><th className="p-2 w-16">No</th><th className="p-2">Klausul / Acuan</th><th className="p-2">Pertanyaan Utama</th><th className="p-2">Sub Pertanyaan</th><th className="p-2 w-24">Aksi</th></tr></thead><tbody>{elementItems.map(item=><tr key={item.id} className="border-b"><td className="p-2 font-mono">{item.nomor}</td><td className="p-2">{item.klausul??'-'}</td><td className="p-2">{item.pertanyaan_utama}{item.bank_item_id&&<span className="ml-2"><Badge variant="blue">Bank</Badge></span>}</td><td className="p-2">{item.sub_pertanyaan.length} sub-pertanyaan</td><td className="p-2">{!readOnly&&<div className="flex gap-2"><button className="text-blue-600" onClick={()=>onEditItem(item)} title="Edit"><Pencil size={14}/></button><button className="text-red-500" onClick={()=>onDeleteItem(item.id)} title="Hapus"><Trash2 size={14}/></button></div>}</td></tr>)}</tbody></table>{!readOnly&&<div className="p-2"><Button size="sm" variant="ghost" onClick={()=>onAddItem(subProses,elemen)}><Plus size={14}/> Tambah Pertanyaan</Button></div>}</div>}</div>})}</div>}</div>)}
     </div>
   </Card>;
@@ -460,9 +463,9 @@ function ItemEditForm({ item, onChange }: ItemEditFormProps) {
         <Field label="Sub-Proses" required>
           <Input value={form.sub_proses} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update('sub_proses', e.target.value)} />
         </Field>
-        <Field label="Elemen Proses" required>
+        <Field label="Kelompok Pertanyaan" required>
           <Select value={form.kelompok_ipo} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update('kelompok_ipo', e.target.value as KelompokIPO)}>
-            {KELAMPOK_IPO_LIST.map((k) => <option key={k} value={k}>{k}</option>)}
+            {KELAMPOK_CHECKLIST_LIST.map((k) => <option key={k} value={k}>{k}</option>)}
           </Select>
         </Field>
         <Field label="Nomor" required>
